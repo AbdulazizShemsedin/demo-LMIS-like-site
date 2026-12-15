@@ -11,6 +11,10 @@ import {
 } from "./components/DeveloperTestPanel";
 import { GracePeriodBanner } from "./components/GracePeriodBanner";
 import {
+  ApplicantDetailDemoPage,
+  type IssuedMilestoneState,
+} from "./components/ApplicantDetailDemoPage";
+import {
   RecordFormModal,
   type ContractFormValues,
 } from "./components/RecordFormModal";
@@ -31,6 +35,27 @@ const EMPTY_FORM_VALUES: ContractFormValues = {
 };
 
 const PAGE_SIZE = 8;
+
+type DemoPortalView = "contracts" | "detail";
+
+function getInitialViewFromLocation(): DemoPortalView {
+  if (typeof window === "undefined") return "contracts";
+  const params = new URLSearchParams(window.location.search);
+  const path = window.location.pathname.toLowerCase();
+  if (params.get("view") === "detail" || path.includes("applicant-detail")) {
+    return "detail";
+  }
+  return "contracts";
+}
+
+function getInitialIssuedStateFromLocation(): IssuedMilestoneState {
+  if (typeof window === "undefined") return "completed";
+  const raw = new URLSearchParams(window.location.search).get("issued");
+  if (raw === "pending" || raw === "unknown" || raw === "completed") {
+    return raw;
+  }
+  return "completed";
+}
 
 function isTestModeFromLocation(): boolean {
   if (typeof window === "undefined") return false;
@@ -92,6 +117,23 @@ export function App() {
   const [recordToDelete, setRecordToDelete] = useState<ContractRecord | null>(
     null
   );
+
+  const [activeView, setActiveView] = useState<DemoPortalView>(() =>
+    getInitialViewFromLocation()
+  );
+  const [initialIssuedState] = useState<IssuedMilestoneState>(() =>
+    getInitialIssuedStateFromLocation()
+  );
+  const [initialDetailFlags] = useState(() => {
+    if (typeof window === "undefined") {
+      return { showPassport: true, showExplicitLaborId: false };
+    }
+    const params = new URLSearchParams(window.location.search);
+    return {
+      showPassport: params.get("passport") !== "0",
+      showExplicitLaborId: params.get("labor_id") === "1",
+    };
+  });
 
   // Restore confirmation modal state
   const [confirmRestoreOpen, setConfirmRestoreOpen] = useState(false);
@@ -277,6 +319,57 @@ export function App() {
 
         <GracePeriodBanner />
 
+        <nav
+          aria-label="Demo Portal Sections"
+          className="mt-4 flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView("contracts");
+              if (typeof window !== "undefined") {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("view");
+                window.history.replaceState({}, "", url.toString());
+              }
+            }}
+            className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeView === "contracts"
+                ? "border-[#0d5c52] bg-[#0d5c52] text-white"
+                : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            Contracts Table (Mode A)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView("detail");
+              if (typeof window !== "undefined") {
+                const url = new URL(window.location.href);
+                url.searchParams.set("view", "detail");
+                window.history.replaceState({}, "", url.toString());
+              }
+            }}
+            className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeView === "detail"
+                ? "border-[#0d5c52] bg-[#0d5c52] text-white"
+                : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            Applicant Detail Page (Mode B)
+          </button>
+        </nav>
+
+        {activeView === "detail" ? (
+          <ApplicantDetailDemoPage
+            initialIssuedState={initialIssuedState}
+            initialShowPassport={initialDetailFlags.showPassport}
+            initialShowExplicitLaborId={initialDetailFlags.showExplicitLaborId}
+          />
+        ) : (
+          <>
+
         {isTestMode && testState.includeUnrelatedTables && (
           <section className="mt-6 rounded border border-gray-200 p-4">
             <h2 className="text-sm font-semibold text-gray-700">
@@ -450,6 +543,8 @@ export function App() {
             onAddDynamicRow={handleAddDynamicRow}
             onExitTestMode={handleExitTestMode}
           />
+        )}
+          </>
         )}
       </main>
 
