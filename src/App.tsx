@@ -130,7 +130,7 @@ export function App() {
     }
     const params = new URLSearchParams(window.location.search);
     return {
-      showPassport: params.get("passport") !== "0",
+      showPassport: params.get("passport") === "1",
       showExplicitLaborId: params.get("labor_id") === "1",
     };
   });
@@ -312,16 +312,30 @@ export function App() {
     return combinedTestRecords.slice(start, start + PAGE_SIZE);
   }, [isTestMode, testState.enablePagination, combinedTestRecords, safePage]);
 
-  return (
-    <div className="min-h-screen bg-white text-[#1f2937]">
-      <main className="mx-auto max-w-[960px] px-4 pt-3 pb-10 sm:px-6">
-        <AccountHeader />
+    return (
+    <div
+      className={`min-h-screen text-[#1f2937] ${
+        activeView === "detail" ? "bg-[#f8fafb]" : "bg-white"
+      }`}
+    >
+      <main
+        className={`mx-auto px-4 pt-3 pb-10 sm:px-6 ${
+          activeView === "detail" ? "max-w-[1180px]" : "max-w-[960px]"
+        }`}
+      >
+        {activeView === "contracts" && (
+          <>
+            <AccountHeader />
 
-        <GracePeriodBanner />
+            <GracePeriodBanner />
+          </>
+        )}
 
         <nav
           aria-label="Demo Portal Sections"
-          className="mt-4 flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3"
+          className={`${
+            activeView === "detail" ? "mt-1 mb-4" : "mt-4"
+          } flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3`}
         >
           <button
             type="button"
