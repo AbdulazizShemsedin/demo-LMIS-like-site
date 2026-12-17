@@ -48,13 +48,13 @@ function getInitialViewFromLocation(): DemoPortalView {
   return "contracts";
 }
 
-function getInitialIssuedStateFromLocation(): IssuedMilestoneState {
-  if (typeof window === "undefined") return "completed";
+function getInitialIssuedStateFromLocation(): IssuedMilestoneState | undefined {
+  if (typeof window === "undefined") return undefined;
   const raw = new URLSearchParams(window.location.search).get("issued");
   if (raw === "pending" || raw === "unknown" || raw === "completed") {
     return raw;
   }
-  return "completed";
+  return undefined;
 }
 
 function isTestModeFromLocation(): boolean {
@@ -121,17 +121,32 @@ export function App() {
   const [activeView, setActiveView] = useState<DemoPortalView>(() =>
     getInitialViewFromLocation()
   );
-  const [initialIssuedState] = useState<IssuedMilestoneState>(() =>
+  const [initialIssuedState] = useState<IssuedMilestoneState | undefined>(() =>
     getInitialIssuedStateFromLocation()
   );
-  const [initialDetailFlags] = useState(() => {
+  const [initialDetailFlags] = useState<{
+    showPassport?: boolean;
+    showExplicitLaborId?: boolean;
+  }>(() => {
     if (typeof window === "undefined") {
-      return { showPassport: true, showExplicitLaborId: false };
+      return {};
     }
     const params = new URLSearchParams(window.location.search);
+    const passportParam = params.get("passport");
+    const laborIdParam = params.get("labor_id");
     return {
-      showPassport: params.get("passport") === "1",
-      showExplicitLaborId: params.get("labor_id") === "1",
+      showPassport:
+        passportParam === "1"
+          ? true
+          : passportParam === "0"
+            ? false
+            : undefined,
+      showExplicitLaborId:
+        laborIdParam === "1"
+          ? true
+          : laborIdParam === "0"
+            ? false
+            : undefined,
     };
   });
 

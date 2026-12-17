@@ -1,6 +1,19 @@
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import {
+  cloneInitialApplicantDetailData,
+  formatToLmis24HrTimestamp,
+  loadApplicantDetailData,
+  saveApplicantDetailData,
+  type ApplicantDetailData,
+  type IssuedMilestoneState,
+} from "../data/applicantDetailData";
+import {
+  ApplicantDetailEditModal,
+  type DetailEditorSection,
+} from "./ApplicantDetailEditModal";
+import { ConfirmDialog } from "./ConfirmDialog";
 
-export type IssuedMilestoneState = "completed" | "pending" | "unknown";
+export type { IssuedMilestoneState };
 
 interface ApplicantDetailDemoPageProps {
   initialIssuedState?: IssuedMilestoneState;
@@ -15,83 +28,11 @@ type DetailTab =
   | "Documents"
   | "Payment";
 
-interface DocumentItem {
-  id: string;
-  name: string;
-  lastUpdate: string;
-  count: number;
-  status: "Approved" | "Pending";
-  detail: string;
-}
-
-const DOCUMENTS_LIST: readonly DocumentItem[] = [
-  {
-    id: "doc-employment-contract",
-    name: "Employment Contract",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Approved",
-    detail: "Signed employment agreement verified by agency.",
-  },
-  {
-    id: "doc-passport",
-    name: "Passport",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Approved",
-    detail: "Passport bio-page scan uploaded and verified.",
-  },
-  {
-    id: "doc-working-visa",
-    name: "Working Visa",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Approved",
-    detail: "Destination work visa authorization attached.",
-  },
-  {
-    id: "doc-emergency-contact",
-    name: "Emergency Contact",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Approved",
-    detail: "Emergency family contact record approved.",
-  },
-  {
-    id: "doc-insurance",
-    name: "Insurance",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Approved",
-    detail: "Worker coverage policy verified.",
-  },
-  {
-    id: "doc-original-id",
-    name: "Original ID",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Approved",
-    detail: "National identification copy approved.",
-  },
-  {
-    id: "doc-coc",
-    name: "Coc",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Pending",
-    detail: "Certificate of Competency awaiting final review.",
-  },
-  {
-    id: "doc-college-certificate",
-    name: "College Certificate",
-    lastUpdate: "July 9, 2026",
-    count: 1,
-    status: "Pending",
-    detail: "Academic certificate awaiting verification.",
-  },
-];
-
-function StatusCircleCheckIcon({ className = "h-4 w-4" }: { className?: string }) {
+function StatusCircleCheckIcon({
+  className = "h-4 w-4",
+}: {
+  className?: string;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -172,29 +113,222 @@ function SaudiFlagCircle() {
   );
 }
 
+function TimelineStepGlyph({
+  stepKey,
+}: {
+  stepKey: "submitted" | "payment" | "checked" | "verified" | "issued" | "departed";
+}) {
+  switch (stepKey) {
+    case "submitted":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5"
+        >
+          <rect x="5" y="4" width="14" height="16" rx="2" />
+          <path d="M9 9h6M9 13l2 2 4-4" />
+        </svg>
+      );
+    case "payment":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5"
+        >
+          <rect x="4" y="6" width="16" height="12" rx="2" />
+          <path d="M8 12h4M15.5 11.5l1.5 1.5 2-2" />
+        </svg>
+      );
+    case "checked":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5"
+        >
+          <circle cx="11" cy="11" r="5" />
+          <path d="M19 19l-4.2-4.2" />
+        </svg>
+      );
+    case "verified":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5"
+        >
+          <circle cx="12" cy="12" r="7" />
+          <path d="M9 12.2l2 2 4-4" />
+        </svg>
+      );
+    case "issued":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          data-icon="completed"
+          className="h-3.5 w-3.5"
+        >
+          <rect x="6" y="6" width="12" height="12" rx="1.5" />
+          <path d="M9.5 9.5h2v2h-2zM12.5 9.5h2v2h-2zM9.5 12.5h2v2h-2zM12.5 12.5h2v2h-2z" />
+        </svg>
+      );
+    case "departed":
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-3.5 w-3.5"
+        >
+          <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
+        </svg>
+      );
+  }
+}
+
 export function ApplicantDetailDemoPage({
-  initialIssuedState = "completed",
-  initialShowPassport = false,
-  initialShowExplicitLaborId = false,
+  initialIssuedState,
+  initialShowPassport,
+  initialShowExplicitLaborId,
   onIssuedStateChange,
 }: ApplicantDetailDemoPageProps) {
-  const [issuedState, setIssuedState] =
-    useState<IssuedMilestoneState>(initialIssuedState);
-  const [showPassport, setShowPassport] = useState<boolean>(initialShowPassport);
-  const [showExplicitLaborId, setShowExplicitLaborId] = useState<boolean>(
-    initialShowExplicitLaborId
-  );
+  const [data, setData] = useState<ApplicantDetailData>(() => {
+    const loaded = loadApplicantDetailData();
+    const next: ApplicantDetailData = {
+      ...loaded,
+      showPassport:
+        initialShowPassport !== undefined
+          ? initialShowPassport
+          : loaded.showPassport,
+      showExplicitLaborId:
+        initialShowExplicitLaborId !== undefined
+          ? initialShowExplicitLaborId
+          : loaded.showExplicitLaborId,
+      timelineSteps: loaded.timelineSteps.map((step) => {
+        if (step.key !== "issued" || initialIssuedState === undefined) {
+          return step;
+        }
+        let nextText = step.dateTimeText;
+        if (initialIssuedState === "pending") nextText = "Pending";
+        else if (initialIssuedState === "unknown")
+          nextText = "Status unavailable";
+        else if (
+          initialIssuedState === "completed" &&
+          (nextText.toLowerCase() === "pending" ||
+            nextText.toLowerCase() === "status unavailable" ||
+            !nextText.trim())
+        ) {
+          nextText = "11 Jul, 21:16";
+        }
+        return { ...step, status: initialIssuedState, dateTimeText: nextText };
+      }),
+    };
+    return next;
+  });
+
   const [activeTab, setActiveTab] = useState<DetailTab>("Documents");
   const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
+  const [clickToEditMode, setClickToEditMode] = useState(false);
+  const [editorState, setEditorState] = useState<{
+    open: boolean;
+    section: DetailEditorSection;
+  }>({ open: false, section: "profile" });
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
-  const handleSetIssuedState = (next: IssuedMilestoneState) => {
-    setIssuedState(next);
-    onIssuedStateChange?.(next);
+  useEffect(() => {
+    saveApplicantDetailData(data);
+  }, [data]);
+
+  const issuedStep =
+    data.timelineSteps.find((s) => s.key === "issued") ||
+    data.timelineSteps[4];
+  const issuedState = issuedStep.status;
+
+  const handleSetIssuedState = (nextState: IssuedMilestoneState) => {
+    setData((prev) => ({
+      ...prev,
+      timelineSteps: prev.timelineSteps.map((step) => {
+        if (step.key !== "issued") return step;
+        let nextDate = step.dateTimeText;
+        if (nextState === "pending") {
+          nextDate = "Pending";
+        } else if (nextState === "unknown") {
+          nextDate = "Status unavailable";
+        } else if (
+          nextState === "completed" &&
+          (nextDate.trim().toLowerCase() === "pending" ||
+            nextDate.trim().toLowerCase() === "status unavailable" ||
+            !nextDate.trim())
+        ) {
+          const now = new Date();
+          const iso = `${now.getFullYear()}-${String(
+            now.getMonth() + 1
+          ).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+          const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(
+            now.getMinutes()
+          ).padStart(2, "0")}`;
+          nextDate = formatToLmis24HrTimestamp(iso, hhmm);
+        }
+        return { ...step, status: nextState, dateTimeText: nextDate };
+      }),
+    }));
+    onIssuedStateChange?.(nextState);
   };
+
+  const openEditor = (section: DetailEditorSection) => {
+    setEditorState({ open: true, section });
+  };
+
+  const handleClickSectionInEditMode = (section: DetailEditorSection) => {
+    if (!clickToEditMode) return;
+    openEditor(section);
+  };
+
+  const handleRestoreDefaults = () => {
+    const restored = cloneInitialApplicantDetailData();
+    setData(restored);
+    saveApplicantDetailData(restored);
+    setConfirmResetOpen(false);
+    onIssuedStateChange?.("completed");
+  };
+
+  const editableRegionClass = clickToEditMode
+    ? "cursor-pointer ring-1 ring-dashed ring-[#0d5c52]/40 hover:ring-2 hover:ring-[#0d5c52] transition-shadow"
+    : "";
+
+  const medicalLower = data.medicalStatus.trim().toLowerCase();
+  const isMedicalPending =
+    medicalLower.includes("pending") || medicalLower.includes("wait");
 
   return (
     <div className="space-y-4">
-      {/* Compact Dev-only Simulation Strip */}
+      {/* Compact Simulation & Editing Controls Bar */}
       <section
         aria-label="Developer Simulation Controls"
         className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950"
@@ -202,39 +336,45 @@ export function ApplicantDetailDemoPage({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
             <span className="font-semibold uppercase tracking-wide text-[11px] text-amber-900">
-              Mode B Simulation Controls:
+              Mode B Controls:
             </span>{" "}
             <span className="text-[11px] text-amber-800">
-              Test right-side timeline milestone state &amp; optional sidebar
-              identifiers.
+              Test timeline state, toggle identifiers, or edit any field on the
+              page.
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Quick Issued Milestone Switcher */}
             <div className="flex items-center gap-1 rounded-md border border-amber-300 bg-white p-0.5">
-              {(["completed", "pending", "unknown"] as IssuedMilestoneState[]).map(
-                (stateOption) => (
-                  <button
-                    key={stateOption}
-                    type="button"
-                    onClick={() => handleSetIssuedState(stateOption)}
-                    className={`rounded px-2.5 py-1 text-[11px] font-semibold capitalize transition-colors ${
-                      issuedState === stateOption
-                        ? "bg-[#0d5c52] text-white"
-                        : "text-gray-700 hover:bg-gray-100"
-                    }`}
-                  >
-                    {stateOption}
-                  </button>
-                )
-              )}
+              {(
+                ["completed", "pending", "unknown"] as IssuedMilestoneState[]
+              ).map((stateOption) => (
+                <button
+                  key={stateOption}
+                  type="button"
+                  onClick={() => handleSetIssuedState(stateOption)}
+                  className={`rounded px-2 py-1 text-[11px] font-semibold capitalize transition-colors ${
+                    issuedState === stateOption
+                      ? "bg-[#0d5c52] text-white"
+                      : "text-gray-700 hover:bg-gray-100"
+                  }`}
+                >
+                  {stateOption}
+                </button>
+              ))}
             </div>
 
             <label className="flex cursor-pointer items-center gap-1.5 rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-gray-700">
               <input
                 type="checkbox"
-                checked={showPassport}
-                onChange={(e) => setShowPassport(e.target.checked)}
+                checked={data.showPassport}
+                onChange={(e) =>
+                  setData((prev) => ({
+                    ...prev,
+                    showPassport: e.target.checked,
+                  }))
+                }
                 className="h-3.5 w-3.5 accent-[#0d5c52]"
               />
               <span>Show Passport No</span>
@@ -243,12 +383,45 @@ export function ApplicantDetailDemoPage({
             <label className="flex cursor-pointer items-center gap-1.5 rounded border border-amber-300 bg-white px-2 py-1 text-[11px] font-medium text-gray-700">
               <input
                 type="checkbox"
-                checked={showExplicitLaborId}
-                onChange={(e) => setShowExplicitLaborId(e.target.checked)}
+                checked={data.showExplicitLaborId}
+                onChange={(e) =>
+                  setData((prev) => ({
+                    ...prev,
+                    showExplicitLaborId: e.target.checked,
+                  }))
+                }
                 className="h-3.5 w-3.5 accent-[#0d5c52]"
               />
               <span>Show Explicit Labor ID</span>
             </label>
+
+            <button
+              type="button"
+              onClick={() => setClickToEditMode((prev) => !prev)}
+              className={`rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                clickToEditMode
+                  ? "border-[#0d5c52] bg-[#0d5c52] text-white"
+                  : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              {clickToEditMode ? "Done Click-to-Edit" : "Click-to-Edit"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openEditor("profile")}
+              className="rounded border border-[#0d5c52] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0d5c52] hover:bg-teal-50"
+            >
+              Edit All Fields
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setConfirmResetOpen(true)}
+              className="rounded border border-gray-300 bg-white px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50"
+            >
+              Restore Original Data
+            </button>
           </div>
         </div>
       </section>
@@ -256,7 +429,15 @@ export function ApplicantDetailDemoPage({
       {/* Main LMIS Detail Page Grid: Left Sidebar + Right Workspace */}
       <div className="flex flex-col items-start gap-5 lg:flex-row">
         {/* Left Sidebar */}
-        <aside className="w-full shrink-0 rounded-lg border border-gray-100 bg-white px-5 py-6 shadow-[0_1px_4px_rgba(0,0,0,0.03)] lg:w-[228px]">
+        <aside
+          onClick={() => handleClickSectionInEditMode("profile")}
+          title={
+            clickToEditMode
+              ? "Click to edit header & sidebar profile fields"
+              : undefined
+          }
+          className={`w-full shrink-0 rounded-lg border border-gray-100 bg-white px-5 py-6 shadow-[0_1px_4px_rgba(0,0,0,0.03)] lg:w-[228px] ${editableRegionClass}`}
+        >
           <div className="flex flex-col items-center text-center">
             {/* Circular applicant portrait placeholder */}
             <div
@@ -286,42 +467,57 @@ export function ApplicantDetailDemoPage({
 
             <h1
               data-testid="applicant-name"
-              className="mt-3 text-[15px] font-bold leading-[1.3] text-[#111827]"
+              className="mt-3 max-w-[145px] break-words text-[15px] font-bold leading-[1.3] text-[#111827]"
             >
-              haregewoyin{" "}
-              <br />
-              kefelegh asfawu
+              {data.fullName}
             </h1>
             <p className="mt-1 text-[11px] font-normal tracking-wide text-[#6b7280]">
-              EF10573645
+              {data.headerReference}
             </p>
           </div>
 
           <dl className="mt-6 space-y-4 text-left">
-            {showExplicitLaborId && (
+            {data.showExplicitLaborId && (
               <div>
                 <dt className="flex items-center gap-2 text-[11.5px] text-[#6b7280]">
-                  <span className="inline-block h-3.5 w-3.5 text-center text-[11px] text-[#8b95a5]">
-                    #
-                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-3.5 w-3.5 text-[#8b95a5]"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <path d="M7 10h4M7 14h10" />
+                  </svg>
                   <span>Labor ID</span>
                 </dt>
                 <dd className="mt-0.5 pl-5.5 text-[12.5px] font-medium text-[#111827]">
-                  EF10573645
+                  {data.laborId}
                 </dd>
               </div>
             )}
 
-            {showPassport && (
+            {data.showPassport && (
               <div>
                 <dt className="flex items-center gap-2 text-[11.5px] text-[#6b7280]">
-                  <span className="inline-block h-3.5 w-3.5 text-center text-[11px] text-[#8b95a5]">
-                    P
-                  </span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-3.5 w-3.5 text-[#8b95a5]"
+                    aria-hidden="true"
+                  >
+                    <rect x="5" y="3" width="14" height="18" rx="2" />
+                    <circle cx="12" cy="10" r="2.5" />
+                    <path d="M9 16h6" />
+                  </svg>
                   <span>Passport No</span>
                 </dt>
                 <dd className="mt-0.5 pl-5.5 text-[12.5px] font-medium text-[#111827]">
-                  EQ7788990
+                  {data.passportNo}
                 </dd>
               </div>
             )}
@@ -343,7 +539,7 @@ export function ApplicantDetailDemoPage({
                 <span>Gender</span>
               </dt>
               <dd className="mt-0.5 pl-5.5 text-[12.5px] font-medium text-[#111827]">
-                Female
+                {data.gender}
               </dd>
             </div>
 
@@ -362,7 +558,7 @@ export function ApplicantDetailDemoPage({
                 <span>Age</span>
               </dt>
               <dd className="mt-0.5 pl-5.5 text-[12.5px] font-medium text-[#111827]">
-                23
+                {data.age}
               </dd>
             </div>
 
@@ -382,7 +578,7 @@ export function ApplicantDetailDemoPage({
                 <span>Marital Status</span>
               </dt>
               <dd className="mt-0.5 pl-5.5 text-[12.5px] font-medium text-[#111827]">
-                Single
+                {data.maritalStatus}
               </dd>
             </div>
 
@@ -400,7 +596,7 @@ export function ApplicantDetailDemoPage({
                 <span>Phone Number</span>
               </dt>
               <dd className="mt-0.5 pl-5.5 text-[12.5px] font-medium text-[#111827]">
-                251968478311
+                {data.phoneNumber}
               </dd>
             </div>
 
@@ -423,7 +619,7 @@ export function ApplicantDetailDemoPage({
                 <span>Date of Birth</span>
               </dt>
               <dd className="mt-0.5 pl-5.5 text-[12.5px] font-medium text-[#111827]">
-                2003-01-18
+                {data.dateOfBirth}
               </dd>
             </div>
 
@@ -446,7 +642,7 @@ export function ApplicantDetailDemoPage({
               <dd className="mt-1.5 ml-1.5 border-l border-[#0d5c52]/30 pl-2.5">
                 <div className="flex items-center gap-2 rounded bg-[#eff7f6] px-2.5 py-2 text-[12px] font-medium text-[#111827]">
                   <SaudiFlagCircle />
-                  <span>Saudi Arabia</span>
+                  <span>{data.country}</span>
                 </div>
               </dd>
             </div>
@@ -466,7 +662,7 @@ export function ApplicantDetailDemoPage({
               </dt>
               <dd className="mt-1.5 ml-1.5 border-l border-[#0d5c52]/30 pl-2.5">
                 <div className="rounded bg-[#eff7f6] px-2.5 py-2 text-[12px] font-medium text-[#111827]">
-                  House Maid
+                  {data.jobPosition}
                 </div>
               </dd>
             </div>
@@ -491,7 +687,7 @@ export function ApplicantDetailDemoPage({
               </dt>
               <dd className="mt-1.5 ml-1.5 border-l border-[#0d5c52]/30 pl-2.5">
                 <div className="rounded bg-[#eff7f6] px-2.5 py-2 text-[12px] font-medium text-[#111827]">
-                  Mon Jun 29 2026
+                  {data.createdDate}
                 </div>
               </dd>
             </div>
@@ -517,8 +713,14 @@ export function ApplicantDetailDemoPage({
               </dt>
               <dd className="mt-1.5 ml-1.5 border-l border-[#0d5c52]/30 pl-2.5">
                 <div className="rounded bg-[#eff7f6] px-2.5 py-2">
-                  <span className="inline-block rounded bg-[#d8f3e2] px-2 py-0.5 text-[11px] font-medium text-[#166534]">
-                    Approved
+                  <span
+                    className={`inline-block rounded px-2 py-0.5 text-[11px] font-medium ${
+                      isMedicalPending
+                        ? "bg-[#fef7d1] text-[#8b6f1a]"
+                        : "bg-[#d8f3e2] text-[#166534]"
+                    }`}
+                  >
+                    {data.medicalStatus}
                   </span>
                 </div>
               </dd>
@@ -537,58 +739,58 @@ export function ApplicantDetailDemoPage({
               </h2>
             </div>
 
-            <div className="mt-3 rounded-lg border border-gray-100 bg-white px-6 pt-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] sm:px-10">
+            <div
+              onClick={() => handleClickSectionInEditMode("timeline")}
+              title={
+                clickToEditMode
+                  ? "Click to edit top stepper & timeline statuses"
+                  : undefined
+              }
+              className={`mt-3 rounded-lg border border-gray-100 bg-white px-6 pt-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] sm:px-10 ${editableRegionClass}`}
+            >
               <div className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center sm:gap-2">
-                {/* Step 1: Employment Contract */}
-                <div className="flex flex-col items-center pb-4">
-                  <div className="flex items-center gap-2">
-                    <StatusCircleCheckIcon className="h-4 w-4 text-[#43b579]" />
-                    <span className="text-[13px] font-medium text-[#1e293b]">
-                      Employment Contract
-                    </span>
-                  </div>
-                  <span className="mt-2 rounded bg-[#dbf4e4] px-3 py-0.5 text-[10.5px] font-medium text-[#1f6f43]">
-                    Completed
-                  </span>
-                </div>
+                {data.processSteps.map((step, idx) => {
+                  const badgeClasses =
+                    step.state === "completed"
+                      ? "bg-[#dbf4e4] text-[#1f6f43]"
+                      : step.state === "in_progress"
+                        ? "bg-[#fef7d1] text-[#8b6f1a]"
+                        : "bg-gray-100 text-gray-600";
+                  return (
+                    <Fragment key={step.key}>
+                      <div
+                        className={`flex flex-col items-center ${
+                          step.isActive
+                            ? "border-b-2 border-[#0d5c52] px-5 pb-3.5"
+                            : "pb-4"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          {step.state === "completed" ? (
+                            <StatusCircleCheckIcon className="h-4 w-4 text-[#43b579]" />
+                          ) : (
+                            <StatusClockIcon className="h-4 w-4 text-gray-300" />
+                          )}
+                          <span className="text-[13px] font-medium text-[#1e293b]">
+                            {step.label}
+                          </span>
+                        </div>
+                        <span
+                          className={`mt-2 rounded px-3 py-0.5 text-[10.5px] font-medium ${badgeClasses}`}
+                        >
+                          {step.badgeText}
+                        </span>
+                      </div>
 
-                {/* Dashed connector */}
-                <div
-                  aria-hidden="true"
-                  className="hidden h-px flex-1 border-t border-dashed border-gray-300 sm:block sm:mx-4 sm:-mt-3"
-                />
-
-                {/* Step 2: Contract (Active bottom teal bar) */}
-                <div className="flex flex-col items-center border-b-2 border-[#0d5c52] px-5 pb-3.5">
-                  <div className="flex items-center gap-2">
-                    <StatusCircleCheckIcon className="h-4 w-4 text-[#43b579]" />
-                    <span className="text-[13px] font-medium text-[#1e293b]">
-                      Contract
-                    </span>
-                  </div>
-                  <span className="mt-2 rounded bg-[#dbf4e4] px-3 py-0.5 text-[10.5px] font-medium text-[#1f6f43]">
-                    Completed
-                  </span>
-                </div>
-
-                {/* Dashed connector */}
-                <div
-                  aria-hidden="true"
-                  className="hidden h-px flex-1 border-t border-dashed border-gray-300 sm:block sm:mx-4 sm:-mt-3"
-                />
-
-                {/* Step 3: Flight Ticket */}
-                <div className="flex flex-col items-center pb-4">
-                  <div className="flex items-center gap-2">
-                    <StatusClockIcon className="h-4 w-4 text-gray-300" />
-                    <span className="text-[13px] font-medium text-[#1e293b]">
-                      Flight Ticket
-                    </span>
-                  </div>
-                  <span className="mt-2 rounded bg-[#fef7d1] px-3 py-0.5 text-[10.5px] font-medium text-[#8b6f1a]">
-                    In Progress
-                  </span>
-                </div>
+                      {idx < data.processSteps.length - 1 && (
+                        <div
+                          aria-hidden="true"
+                          className="hidden h-px flex-1 border-t border-dashed border-gray-300 sm:mx-4 sm:-mt-3 sm:block"
+                        />
+                      )}
+                    </Fragment>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -596,7 +798,15 @@ export function ApplicantDetailDemoPage({
           {/* Lower Two-Column Row: Central Details Card + Right Vertical Statuses Timeline */}
           <div className="flex flex-col items-start gap-4 md:flex-row">
             {/* Central Details Card */}
-            <section className="min-w-0 flex-1 rounded-lg border border-gray-100 bg-white px-5 pt-4 pb-6 shadow-[0_1px_4px_rgba(0,0,0,0.03)] sm:px-7">
+            <section
+              onClick={() => handleClickSectionInEditMode("documents")}
+              title={
+                clickToEditMode
+                  ? "Click to edit documents & case tab fields"
+                  : undefined
+              }
+              className={`min-w-0 flex-1 rounded-lg border border-gray-100 bg-white px-5 pt-4 pb-6 shadow-[0_1px_4px_rgba(0,0,0,0.03)] sm:px-7 ${editableRegionClass}`}
+            >
               {/* Top-right Submitted indicator */}
               <div className="flex justify-end">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#374151]">
@@ -606,7 +816,7 @@ export function ApplicantDetailDemoPage({
                   >
                     ✓
                   </span>
-                  <span>Submitted</span>
+                  <span>{data.overallSubmissionLabel}</span>
                 </div>
               </div>
 
@@ -629,7 +839,12 @@ export function ApplicantDetailDemoPage({
                       <button
                         key={tab}
                         type="button"
-                        onClick={() => setActiveTab(tab)}
+                        onClick={(e) => {
+                          if (clickToEditMode) {
+                            e.stopPropagation();
+                          }
+                          setActiveTab(tab);
+                        }}
                         className={`rounded-md px-3 py-2 text-center text-[12.5px] font-medium transition-colors ${
                           isActive
                             ? "bg-[#f1f5f9] text-[#111827]"
@@ -652,7 +867,7 @@ export function ApplicantDetailDemoPage({
                   </div>
 
                   <div className="space-y-2.5">
-                    {DOCUMENTS_LIST.map((docItem) => {
+                    {data.documents.map((docItem) => {
                       const isExpanded = expandedDocId === docItem.id;
                       const isApproved = docItem.status === "Approved";
                       return (
@@ -662,9 +877,10 @@ export function ApplicantDetailDemoPage({
                         >
                           <button
                             type="button"
-                            onClick={() =>
-                              setExpandedDocId(isExpanded ? null : docItem.id)
-                            }
+                            onClick={() => {
+                              if (clickToEditMode) return;
+                              setExpandedDocId(isExpanded ? null : docItem.id);
+                            }}
                             aria-expanded={isExpanded}
                             className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50/60"
                           >
@@ -682,7 +898,6 @@ export function ApplicantDetailDemoPage({
                                 <path d="M6 9l6 6 6-6" />
                               </svg>
 
-                              {/* Teal/dark folder icon */}
                               <svg
                                 viewBox="0 0 24 24"
                                 fill="currentColor"
@@ -738,7 +953,7 @@ export function ApplicantDetailDemoPage({
                       Contract Reference
                     </span>
                     <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      CNT-2026-10573645
+                      {data.contractInfo.contractReference}
                     </span>
                   </div>
                   <div className="rounded-md border border-gray-200/80 bg-[#f9fbfb] p-3">
@@ -746,7 +961,7 @@ export function ApplicantDetailDemoPage({
                       Destination Country
                     </span>
                     <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      Saudi Arabia
+                      {data.contractInfo.destinationCountry}
                     </span>
                   </div>
                   <div className="rounded-md border border-gray-200/80 bg-[#f9fbfb] p-3">
@@ -754,7 +969,7 @@ export function ApplicantDetailDemoPage({
                       Contract Duration
                     </span>
                     <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      24 Months
+                      {data.contractInfo.contractDuration}
                     </span>
                   </div>
                   <div className="rounded-md border border-gray-200/80 bg-[#f9fbfb] p-3">
@@ -762,7 +977,7 @@ export function ApplicantDetailDemoPage({
                       Visa Category
                     </span>
                     <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      Domestic Worker (House Maid)
+                      {data.contractInfo.visaCategory}
                     </span>
                   </div>
                 </div>
@@ -773,9 +988,15 @@ export function ApplicantDetailDemoPage({
                   <p className="font-semibold text-[#1e293b]">
                     Emergency Contact Person
                   </p>
-                  <p className="text-[#4b5563]">Name: Kefelegh Asfawu</p>
-                  <p className="text-[#4b5563]">Relationship: Parent / Guardian</p>
-                  <p className="text-[#4b5563]">Status: Approved (July 9, 2026)</p>
+                  <p className="text-[#4b5563]">
+                    Name: {data.emergencyContact.name}
+                  </p>
+                  <p className="text-[#4b5563]">
+                    Relationship: {data.emergencyContact.relationship}
+                  </p>
+                  <p className="text-[#4b5563]">
+                    Status: {data.emergencyContact.statusText}
+                  </p>
                 </div>
               )}
 
@@ -785,9 +1006,11 @@ export function ApplicantDetailDemoPage({
                     Commission &amp; Fee Payment
                   </p>
                   <p className="text-[#4b5563]">
-                    Status: Payment Verified on 09 Jul, 15:29
+                    Status: {data.paymentInfo.statusText}
                   </p>
-                  <p className="text-[#4b5563]">Channel: Tele Birr Business</p>
+                  <p className="text-[#4b5563]">
+                    Channel: {data.paymentInfo.channel}
+                  </p>
                 </div>
               )}
             </section>
@@ -795,271 +1018,132 @@ export function ApplicantDetailDemoPage({
             {/* Right-side Compact Vertical Statuses Timeline */}
             <aside
               aria-label="Process Timeline"
-              className="w-full shrink-0 rounded-lg border border-gray-100 bg-white px-2.5 py-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] md:w-[104px]"
+              onClick={() => handleClickSectionInEditMode("timeline")}
+              title={
+                clickToEditMode
+                  ? "Click to edit timeline statuses & 24-hr dates/times"
+                  : undefined
+              }
+              className={`w-full shrink-0 rounded-lg border border-gray-100 bg-white px-2.5 py-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] md:w-[104px] ${editableRegionClass}`}
             >
               <ol
                 data-testid="process-timeline"
                 className="flex flex-col items-center text-center"
               >
-                {/* 1. Submitted on */}
-                <li
-                  data-status="completed"
-                  aria-checked="true"
-                  className="flex flex-col items-center"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-[#22a06b]/70 bg-[#eefaf3] text-[#1b8a5a]"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-3.5 w-3.5"
-                    >
-                      <rect x="5" y="4" width="14" height="16" rx="2" />
-                      <path d="M9 9h6M9 13l2 2 4-4" />
-                    </svg>
-                  </span>
-                  <p className="mt-1.5 text-[10.5px] font-semibold leading-tight text-[#1e293b]">
-                    Submitted on
-                  </p>
-                  <p className="mt-0.5 text-[9px] leading-tight text-[#6b7280]">
-                    Pending
-                  </p>
-                </li>
+                {data.timelineSteps.map((step, idx) => {
+                  const isLast = idx === data.timelineSteps.length - 1;
+                  const isIssued = step.key === "issued";
+                  const isDeparted = step.key === "departed";
+                  const liAttrs: Record<string, string> = {};
+                  if (isIssued) liAttrs["data-milestone"] = "issued-on";
+                  if (isDeparted) liAttrs["data-milestone"] = "departed-on";
+                  if (step.status === "completed") {
+                    liAttrs["data-status"] = "completed";
+                    liAttrs["aria-checked"] = "true";
+                  } else if (step.status === "pending") {
+                    liAttrs["data-status"] = "pending";
+                    liAttrs["aria-checked"] = "false";
+                  }
 
-                <li aria-hidden="true" className="my-1.5 h-3.5 w-px bg-[#22a06b]/55" />
-
-                {/* 2. Payment Verified on */}
-                <li
-                  data-status="completed"
-                  aria-checked="true"
-                  className="flex flex-col items-center"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-[#22a06b]/70 bg-[#eefaf3] text-[#1b8a5a]"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-3.5 w-3.5"
-                    >
-                      <rect x="4" y="6" width="16" height="12" rx="2" />
-                      <path d="M8 12h4M15.5 11.5l1.5 1.5 2-2" />
-                    </svg>
-                  </span>
-                  <p className="mt-1.5 text-[10.5px] font-semibold leading-tight text-[#1e293b]">
-                    Payment Verified{" "}
-                    <br />
-                    on
-                  </p>
-                  <p className="mt-0.5 text-[9px] leading-tight tabular-nums text-[#6b7280]">
-                    09 Jul, 15:29
-                  </p>
-                </li>
-
-                <li aria-hidden="true" className="my-1.5 h-3.5 w-px bg-[#22a06b]/55" />
-
-                {/* 3. Checked on */}
-                <li
-                  data-status="completed"
-                  aria-checked="true"
-                  className="flex flex-col items-center"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-[#22a06b]/70 bg-[#eefaf3] text-[#1b8a5a]"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-3.5 w-3.5"
-                    >
-                      <circle cx="11" cy="11" r="5" />
-                      <path d="M19 19l-4.2-4.2" />
-                    </svg>
-                  </span>
-                  <p className="mt-1.5 text-[10.5px] font-semibold leading-tight text-[#1e293b]">
-                    Checked on
-                  </p>
-                  <p className="mt-0.5 text-[9px] leading-tight tabular-nums text-[#6b7280]">
-                    11 Jul, 20:36
-                  </p>
-                </li>
-
-                <li aria-hidden="true" className="my-1.5 h-3.5 w-px bg-[#22a06b]/55" />
-
-                {/* 4. Verified on */}
-                <li
-                  data-status="completed"
-                  aria-checked="true"
-                  className="flex flex-col items-center"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-[#22a06b]/70 bg-[#eefaf3] text-[#1b8a5a]"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-3.5 w-3.5"
-                    >
-                      <circle cx="12" cy="12" r="7" />
-                      <path d="M9 12.2l2 2 4-4" />
-                    </svg>
-                  </span>
-                  <p className="mt-1.5 text-[10.5px] font-semibold leading-tight text-[#1e293b]">
-                    Verified on
-                  </p>
-                  <p className="mt-0.5 text-[9px] leading-tight tabular-nums text-[#6b7280]">
-                    11 Jul, 21:07
-                  </p>
-                </li>
-
-                <li aria-hidden="true" className="my-1.5 h-3.5 w-px bg-[#22a06b]/55" />
-
-                {/* 5. Issued on (Dynamic testing state; default matches screenshot) */}
-                {issuedState === "completed" && (
-                  <li
-                    data-milestone="issued-on"
-                    data-status="completed"
-                    aria-checked="true"
-                    className="flex flex-col items-center"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex h-7 w-7 items-center justify-center rounded-full border border-emerald-500 bg-emerald-50 text-emerald-700"
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        data-icon="completed"
-                        className="h-3.5 w-3.5"
+                  return (
+                    <Fragment key={step.key}>
+                      <li
+                        {...liAttrs}
+                        className={`flex flex-col items-center ${
+                          step.status === "unknown"
+                            ? "rounded border border-dashed border-amber-300 bg-amber-50/50 px-1.5 py-1"
+                            : ""
+                        }`}
                       >
-                        <rect x="6" y="6" width="12" height="12" rx="1.5" />
-                        <path d="M9.5 9.5h2v2h-2zM12.5 9.5h2v2h-2zM9.5 12.5h2v2h-2zM12.5 12.5h2v2h-2z" />
-                      </svg>
-                    </span>
-                    <p className="mt-1.5 text-[10.5px] font-semibold leading-tight text-[#1e293b]">
-                      Issued on
-                    </p>
-                    <p className="mt-0.5 text-[9px] leading-tight tabular-nums text-[#6b7280]">
-                      11 Jul, 21:16
-                    </p>
-                  </li>
-                )}
+                        {step.status === "completed" && (
+                          <span
+                            aria-hidden="true"
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-emerald-500 bg-emerald-50 text-emerald-700"
+                          >
+                            <TimelineStepGlyph stepKey={step.key} />
+                          </span>
+                        )}
 
-                {issuedState === "pending" && (
-                  <li
-                    data-milestone="issued-on"
-                    data-status="pending"
-                    aria-checked="false"
-                    className="flex flex-col items-center"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-300 bg-gray-50 text-gray-400"
-                    >
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-3.5 w-3.5"
-                      >
-                        <rect x="6" y="6" width="12" height="12" rx="1.5" />
-                        <path d="M9.5 9.5h5M9.5 14.5h5" />
-                      </svg>
-                    </span>
-                    <p className="mt-1.5 text-[10.5px] font-semibold leading-tight text-[#475569]">
-                      Issued on
-                    </p>
-                    <p className="mt-0.5 text-[9px] leading-tight text-[#6b7280]">
-                      Pending
-                    </p>
-                  </li>
-                )}
+                        {step.status === "pending" && (
+                          <span
+                            aria-hidden="true"
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-300 bg-gray-50 text-gray-400"
+                          >
+                            <TimelineStepGlyph stepKey={step.key} />
+                          </span>
+                        )}
 
-                {issuedState === "unknown" && (
-                  <li
-                    data-milestone="issued-on"
-                    className="flex flex-col items-center rounded border border-dashed border-amber-300 bg-amber-50/50 px-1.5 py-1"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-400 bg-white text-[11px] font-bold text-amber-700"
-                    >
-                      ?
-                    </span>
-                    <p className="mt-1 text-[10.5px] font-semibold leading-tight text-[#1e293b]">
-                      Issued on
-                    </p>
-                    <p className="mt-0.5 text-[9px] leading-tight text-amber-800">
-                      Status unavailable
-                    </p>
-                  </li>
-                )}
+                        {step.status === "unknown" && (
+                          <span
+                            aria-hidden="true"
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-amber-400 bg-white text-[11px] font-bold text-amber-700"
+                          >
+                            ?
+                          </span>
+                        )}
 
-                <li aria-hidden="true" className="my-1.5 h-3.5 w-px bg-gray-300" />
+                        <p
+                          className={`mt-1.5 text-[10.5px] font-semibold leading-tight ${
+                            step.status === "pending"
+                              ? "text-[#475569]"
+                              : "text-[#1e293b]"
+                          }`}
+                        >
+                          {step.label}
+                        </p>
+                        <p
+                          className={`mt-0.5 text-[9px] leading-tight tabular-nums ${
+                            step.status === "unknown"
+                              ? "text-amber-800"
+                              : "text-[#6b7280]"
+                          }`}
+                        >
+                          {step.dateTimeText}
+                        </p>
+                      </li>
 
-                {/* 6. Departed on */}
-                <li
-                  data-milestone="departed-on"
-                  data-status="pending"
-                  aria-checked="false"
-                  className="flex flex-col items-center"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-300 bg-gray-50 text-gray-400"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.7"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="h-3.5 w-3.5"
-                    >
-                      <path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z" />
-                    </svg>
-                  </span>
-                  <p className="mt-1.5 text-[10.5px] font-semibold leading-tight text-[#475569]">
-                    Departed on
-                  </p>
-                  <p className="mt-0.5 text-[9px] leading-tight text-[#6b7280]">
-                    Pending
-                  </p>
-                </li>
+                      {!isLast && (
+                        <li
+                          aria-hidden="true"
+                          className={`my-1.5 h-3.5 w-px ${
+                            step.status === "completed" &&
+                            data.timelineSteps[idx + 1]?.status === "completed"
+                              ? "bg-[#22a06b]/55"
+                              : "bg-gray-300"
+                          }`}
+                        />
+                      )}
+                    </Fragment>
+                  );
+                })}
               </ol>
             </aside>
           </div>
         </div>
       </div>
+
+      <ApplicantDetailEditModal
+        open={editorState.open}
+        initialSection={editorState.section}
+        data={data}
+        onSave={(next) => {
+          setData(next);
+          setEditorState((prev) => ({ ...prev, open: false }));
+          const nextIssued = next.timelineSteps.find((s) => s.key === "issued");
+          if (nextIssued) onIssuedStateChange?.(nextIssued.status);
+        }}
+        onCancel={() => setEditorState((prev) => ({ ...prev, open: false }))}
+      />
+
+      <ConfirmDialog
+        open={confirmResetOpen}
+        title="Restore Original Applicant Detail Data"
+        message="Are you sure you want to restore all fields, header IDs, documents, and timeline statuses back to the original screenshot defaults?"
+        confirmLabel="Restore"
+        confirmVariant="primary"
+        onConfirm={handleRestoreDefaults}
+        onCancel={() => setConfirmResetOpen(false)}
+      />
     </div>
   );
 }
