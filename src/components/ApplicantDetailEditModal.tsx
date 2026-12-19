@@ -7,7 +7,11 @@ import {
   type TimelineStepItem,
 } from "../data/applicantDetailData";
 
-export type DetailEditorSection = "profile" | "timeline" | "documents";
+export type DetailEditorSection =
+  | "profile"
+  | "timeline"
+  | "documents"
+  | "flight";
 
 interface ApplicantDetailEditModalProps {
   open: boolean;
@@ -97,7 +101,6 @@ function TimelineStepEditorRow({
         </div>
       </div>
 
-      {/* 24-hr Quick Date/Time Helper */}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-gray-600">
         <span>24-hr builder:</span>
         <input
@@ -168,6 +171,10 @@ export function ApplicantDetailEditModal({
         contractInfo: { ...data.contractInfo },
         emergencyContact: { ...data.emergencyContact },
         paymentInfo: { ...data.paymentInfo },
+        flightTicket: {
+          ...data.flightTicket,
+          itinerary: { ...data.flightTicket.itinerary },
+        },
       });
       setSection(initialSection);
     }
@@ -200,6 +207,37 @@ export function ApplicantDetailEditModal({
     }));
   };
 
+  const updateFlightField = <K extends keyof ApplicantDetailData["flightTicket"]>(
+    key: K,
+    value: ApplicantDetailData["flightTicket"][K]
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      flightTicket: {
+        ...prev.flightTicket,
+        [key]: value,
+      },
+    }));
+  };
+
+  const updateItineraryField = <
+    K extends keyof ApplicantDetailData["flightTicket"]["itinerary"],
+  >(
+    key: K,
+    value: ApplicantDetailData["flightTicket"]["itinerary"][K]
+  ) => {
+    setDraft((prev) => ({
+      ...prev,
+      flightTicket: {
+        ...prev.flightTicket,
+        itinerary: {
+          ...prev.flightTicket.itinerary,
+          [key]: value,
+        },
+      },
+    }));
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
@@ -218,8 +256,8 @@ export function ApplicantDetailEditModal({
               Edit Applicant Detail Page
             </h2>
             <p className="mt-0.5 text-xs text-gray-500">
-              Edit any sidebar, header, right-side timeline, stepper, or
-              document field. Changes persist in localStorage.
+              Edit any sidebar, header, timeline, contract info, document, or
+              flight ticket field. Changes persist in localStorage.
             </p>
           </div>
           <button
@@ -236,9 +274,10 @@ export function ApplicantDetailEditModal({
           <div className="flex flex-wrap gap-2">
             {(
               [
-                { id: "profile", label: "Header & Sidebar Profile" },
+                { id: "profile", label: "Header & Sidebar" },
                 { id: "timeline", label: "Right Timeline & Stepper" },
-                { id: "documents", label: "Documents & Case Tabs" },
+                { id: "documents", label: "Contract Info & Documents" },
+                { id: "flight", label: "Flight Ticket & Itinerary" },
               ] as const
             ).map((tab) => (
               <button
@@ -602,6 +641,185 @@ export function ApplicantDetailEditModal({
               <>
                 <div className="space-y-2.5">
                   <h3 className="text-xs font-bold uppercase tracking-wide text-gray-700">
+                    Contract Information Form Fields
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Beginning of Contract
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.beginningOfContract}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              beginningOfContract: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Ending of Contract
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.endingOfContract}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              endingOfContract: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Passport Number
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.passportNumber}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              passportNumber: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Visa Number
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.visaNumber}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              visaNumber: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Employer city
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.employerCity}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              employerCity: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Employer Full Name
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.employerFullName}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              employerFullName: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Employer Phone number
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.employerPhone}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              employerPhone: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Alternative Phone Number
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.alternativePhone}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              alternativePhone: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        House Number
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.contractInfo.houseNumber}
+                        onChange={(e) =>
+                          setDraft({
+                            ...draft,
+                            contractInfo: {
+                              ...draft.contractInfo,
+                              houseNumber: e.target.value,
+                            },
+                          })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 border-t border-gray-200 pt-4">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-gray-700">
                     Documents List
                   </h3>
                   {draft.documents.map((docItem, idx) => (
@@ -701,86 +919,9 @@ export function ApplicantDetailEditModal({
 
                 <div className="space-y-3 border-t border-gray-200 pt-4">
                   <h3 className="text-xs font-bold uppercase tracking-wide text-gray-700">
-                    Contract Information, Emergency Contact &amp; Payment Tabs
+                    Emergency Contact &amp; Payment Tabs
                   </h3>
-
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-[11px] text-gray-600">
-                        Contract Reference
-                      </label>
-                      <input
-                        type="text"
-                        value={draft.contractInfo.contractReference}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            contractInfo: {
-                              ...draft.contractInfo,
-                              contractReference: e.target.value,
-                            },
-                          })
-                        }
-                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-gray-600">
-                        Contract Destination Country
-                      </label>
-                      <input
-                        type="text"
-                        value={draft.contractInfo.destinationCountry}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            contractInfo: {
-                              ...draft.contractInfo,
-                              destinationCountry: e.target.value,
-                            },
-                          })
-                        }
-                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-gray-600">
-                        Contract Duration
-                      </label>
-                      <input
-                        type="text"
-                        value={draft.contractInfo.contractDuration}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            contractInfo: {
-                              ...draft.contractInfo,
-                              contractDuration: e.target.value,
-                            },
-                          })
-                        }
-                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] text-gray-600">
-                        Visa Category
-                      </label>
-                      <input
-                        type="text"
-                        value={draft.contractInfo.visaCategory}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            contractInfo: {
-                              ...draft.contractInfo,
-                              visaCategory: e.target.value,
-                            },
-                          })
-                        }
-                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
-                      />
-                    </div>
                     <div>
                       <label className="block text-[11px] text-gray-600">
                         Emergency Contact Name
@@ -853,6 +994,368 @@ export function ApplicantDetailEditModal({
                               channel: e.target.value,
                             },
                           })
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {section === "flight" && (
+              <>
+                <div className="space-y-2.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-gray-700">
+                    Flight Ticket Card &amp; Passenger Info
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        PNR
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.pnr}
+                        onChange={(e) => updateFlightField("pnr", e.target.value)}
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Booked Badge
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.bookedBadge}
+                        onChange={(e) =>
+                          updateFlightField("bookedBadge", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Paid Badge
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.paidBadge}
+                        onChange={(e) =>
+                          updateFlightField("paidBadge", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Passenger Full Name
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.fullName}
+                        onChange={(e) =>
+                          updateFlightField("fullName", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Labor ID
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.laborId}
+                        onChange={(e) =>
+                          updateFlightField("laborId", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Passport No.
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.passportNo}
+                        onChange={(e) =>
+                          updateFlightField("passportNo", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Birth Date
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.birthDate}
+                        onChange={(e) =>
+                          updateFlightField("birthDate", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Destination
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.destination}
+                        onChange={(e) =>
+                          updateFlightField("destination", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Booking Reference
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.bookingReference}
+                        onChange={(e) =>
+                          updateFlightField("bookingReference", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Payment Reference
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.paymentReference}
+                        onChange={(e) =>
+                          updateFlightField("paymentReference", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Paid By
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.paidBy}
+                        onChange={(e) =>
+                          updateFlightField("paidBy", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Ticket Link
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.ticketLink}
+                        onChange={(e) =>
+                          updateFlightField("ticketLink", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Created At (24-hr)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.createdAt}
+                        onChange={(e) =>
+                          updateFlightField("createdAt", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Paid At (24-hr)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.paidAt}
+                        onChange={(e) =>
+                          updateFlightField("paidAt", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Ticketed At (24-hr)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.ticketedAt}
+                        onChange={(e) =>
+                          updateFlightField("ticketedAt", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Expires At (24-hr)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.expiresAt}
+                        onChange={(e) =>
+                          updateFlightField("expiresAt", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Last Updated (24-hr)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.lastUpdated}
+                        onChange={(e) =>
+                          updateFlightField("lastUpdated", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5 border-t border-gray-200 pt-4">
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-gray-700">
+                    PDF Ticket Itinerary Details
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] text-gray-600">
+                        Trip Header
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.itinerary.tripHeader}
+                        onChange={(e) =>
+                          updateItineraryField("tripHeader", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Flight Number
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.itinerary.flightNumber}
+                        onChange={(e) =>
+                          updateItineraryField("flightNumber", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Origin Code &amp; City
+                      </label>
+                      <input
+                        type="text"
+                        value={`${draft.flightTicket.itinerary.originCode} - ${draft.flightTicket.itinerary.originCity}`}
+                        onChange={(e) => {
+                          const [code, ...rest] = e.target.value.split("-");
+                          updateItineraryField("originCode", (code || "").trim());
+                          updateItineraryField(
+                            "originCity",
+                            rest.join("-").trim()
+                          );
+                        }}
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Departure Date &amp; Time
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.itinerary.departureDateTime}
+                        onChange={(e) =>
+                          updateItineraryField(
+                            "departureDateTime",
+                            e.target.value
+                          )
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Destination Code &amp; City
+                      </label>
+                      <input
+                        type="text"
+                        value={`${draft.flightTicket.itinerary.destinationCode} - ${draft.flightTicket.itinerary.destinationCity}`}
+                        onChange={(e) => {
+                          const [code, ...rest] = e.target.value.split("-");
+                          updateItineraryField(
+                            "destinationCode",
+                            (code || "").trim()
+                          );
+                          updateItineraryField(
+                            "destinationCity",
+                            rest.join("-").trim()
+                          );
+                        }}
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Arrival Date &amp; Time
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.itinerary.arrivalDateTime}
+                        onChange={(e) =>
+                          updateItineraryField(
+                            "arrivalDateTime",
+                            e.target.value
+                          )
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Duration
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.itinerary.duration}
+                        onChange={(e) =>
+                          updateItineraryField("duration", e.target.value)
+                        }
+                        className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-gray-600">
+                        Agency Name
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.flightTicket.itinerary.agencyName}
+                        onChange={(e) =>
+                          updateItineraryField("agencyName", e.target.value)
                         }
                         className="mt-1 w-full rounded border border-gray-300 px-2.5 py-1.5 text-xs"
                       />

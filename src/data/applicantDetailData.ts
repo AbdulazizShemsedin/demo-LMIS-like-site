@@ -15,8 +15,10 @@ export interface TimelineStepItem {
   dateTimeText: string;
 }
 
+export type ProcessStepKey = "employmentContract" | "contract" | "flightTicket";
+
 export interface ProcessStepperItem {
-  key: "employmentContract" | "contract" | "flightTicket";
+  key: ProcessStepKey;
   label: string;
   badgeText: string;
   state: "completed" | "in_progress" | "pending";
@@ -30,6 +32,62 @@ export interface DocumentItem {
   count: number;
   status: "Approved" | "Pending";
   detail: string;
+}
+
+export interface FlightTicketData {
+  headerActionLabel: string;
+  pnr: string;
+  activeBadge: string;
+  bookedBadge: string;
+  paidBadge: string;
+  fullName: string;
+  laborId: string;
+  gender: string;
+  passportNo: string;
+  birthDate: string;
+  destination: string;
+  bookingReference: string;
+  paymentReference: string;
+  paidBy: string;
+  createdAt: string;
+  paidAt: string;
+  ticketedAt: string;
+  expiresAt: string;
+  lastUpdated: string;
+  ticketLink: string;
+  itinerary: {
+    tripHeader: string;
+    preparedFor: string;
+    departureDayLabel: string;
+    tripTag: string;
+    duration: string;
+    cabin: string;
+    status: string;
+    stops: string;
+    originCode: string;
+    originCity: string;
+    departureDateTime: string;
+    flightNumber: string;
+    destinationCode: string;
+    destinationCity: string;
+    arrivalDateTime: string;
+    agencyName: string;
+    agentName: string;
+    agencyEmail: string;
+    agencyPhone: string;
+  };
+}
+
+export interface ContractInfoData {
+  beginningOfContract: string;
+  endingOfContract: string;
+  passportNumber: string;
+  visaNumber: string;
+  employerCity: string;
+  employerFullName: string;
+  employerPhone: string;
+  alternativePhone: string;
+  houseNumber: string;
 }
 
 export interface ApplicantDetailData {
@@ -52,12 +110,7 @@ export interface ApplicantDetailData {
   processSteps: ProcessStepperItem[];
   timelineSteps: TimelineStepItem[];
   documents: DocumentItem[];
-  contractInfo: {
-    contractReference: string;
-    destinationCountry: string;
-    contractDuration: string;
-    visaCategory: string;
-  };
+  contractInfo: ContractInfoData;
   emergencyContact: {
     name: string;
     relationship: string;
@@ -67,9 +120,10 @@ export interface ApplicantDetailData {
     statusText: string;
     channel: string;
   };
+  flightTicket: FlightTicketData;
 }
 
-export const APPLICANT_DETAIL_STORAGE_KEY = "lmis_demo_applicant_detail_v1";
+export const APPLICANT_DETAIL_STORAGE_KEY = "lmis_demo_applicant_detail_v2";
 
 export const INITIAL_APPLICANT_DETAIL_DATA: ApplicantDetailData = {
   fullName: "haregewoyin kefelegh asfawu",
@@ -216,10 +270,15 @@ export const INITIAL_APPLICANT_DETAIL_DATA: ApplicantDetailData = {
     },
   ],
   contractInfo: {
-    contractReference: "CNT-2026-10573645",
-    destinationCountry: "Saudi Arabia",
-    contractDuration: "24 Months",
-    visaCategory: "Domestic Worker (House Maid)",
+    beginningOfContract: "07/11/2026",
+    endingOfContract: "07/11/2028",
+    passportNumber: "EQ7788990",
+    visaNumber: "289366453",
+    employerCity: "Riyadh",
+    employerFullName: "AL-RASHID HOUSEHOLD",
+    employerPhone: "55040778",
+    alternativePhone: "55040778",
+    houseNumber: "11856",
   },
   emergencyContact: {
     name: "Kefelegh Asfawu",
@@ -230,25 +289,226 @@ export const INITIAL_APPLICANT_DETAIL_DATA: ApplicantDetailData = {
     statusText: "Payment Verified on 09 Jul, 15:29",
     channel: "Tele Birr Business",
   },
+  flightTicket: {
+    headerActionLabel: "Already Booked",
+    pnr: "JPBMK9",
+    activeBadge: "ACTIVE",
+    bookedBadge: "BOOKED",
+    paidBadge: "Paid",
+    fullName: "HAREGEWOYIN KEFELEGH ASFAWU",
+    laborId: "EF10573645",
+    gender: "Female",
+    passportNo: "EQ7788990",
+    birthDate: "18 Jan 2003",
+    destination: "Saudi Arabia",
+    bookingReference: "0715282907000",
+    paymentReference: "DKC83QU8XI",
+    paidBy: "Ms HAREGEWOYIN KEFELEGH ASFAWU",
+    createdAt: "12 Jul 2026, 15:07",
+    paidAt: "12 Jul 2026, 16:44",
+    ticketedAt: "12 Jul 2026, 20:25",
+    expiresAt: "12 Jul 2026, 21:07",
+    lastUpdated: "12 Jul 2026, 20:25",
+    ticketLink: "Available",
+    itinerary: {
+      tripHeader: "20 Jul 2026 - 21 Jul 2026 Trip to Riyadh",
+      preparedFor: "Ms HAREGEWOYIN KEFELEGH ASFAWU",
+      departureDayLabel: "Monday 20 Jul",
+      tripTag: "TRIP TO ADD",
+      duration: "3h 40m",
+      cabin: "Economy",
+      status: "Confirmed",
+      stops: "0 stops",
+      originCode: "ADD",
+      originCity: "Addis Ababa",
+      departureDateTime: "Mon, Jul 20, 2026 21:55",
+      flightNumber: "ET402",
+      destinationCode: "RUH",
+      destinationCity: "Riyadh",
+      arrivalDateTime: "Tue, Jul 21, 2026 01:35",
+      agencyName: "KELALA TRAVEL AGENCY",
+      agentName: "KELALA TRAVEL AGENCY",
+      agencyEmail: "kelalatravelagency@gmail.com",
+      agencyPhone: "+251935518889",
+    },
+  },
 };
 
-export function cloneInitialApplicantDetailData(): ApplicantDetailData {
+export const KUWAIT_VIDEO_SAMPLE_DATA: ApplicantDetailData = {
+  fullName: "KEDIJA AMAN ABESHA",
+  headerReference: "EF13284276",
+  showExplicitLaborId: false,
+  laborId: "EF13284276",
+  showPassport: false,
+  passportNo: "EP8505260",
+  gender: "Female",
+  age: "41",
+  maritalStatus: "Single",
+  phoneNumber: "251940454349",
+  dateOfBirth: "1985-01-09",
+  country: "Kuwait",
+  jobPosition: "House Maid",
+  createdDate: "Tue Oct 20 2026",
+  medicalStatus: "Approved",
+  overallSubmissionLabel: "Submitted",
+  processSteps: [
+    {
+      key: "employmentContract",
+      label: "Employment Contract",
+      badgeText: "Completed",
+      state: "completed",
+      isActive: false,
+    },
+    {
+      key: "contract",
+      label: "Contract",
+      badgeText: "Completed",
+      state: "completed",
+      isActive: false,
+    },
+    {
+      key: "flightTicket",
+      label: "Flight Ticket",
+      badgeText: "Completed",
+      state: "completed",
+      isActive: true,
+    },
+  ],
+  timelineSteps: [
+    {
+      key: "submitted",
+      label: "Submitted on",
+      status: "completed",
+      dateTimeText: "Pending",
+    },
+    {
+      key: "payment",
+      label: "Payment Verified on",
+      status: "completed",
+      dateTimeText: "20 Oct, 16:56",
+    },
+    {
+      key: "checked",
+      label: "Checked on",
+      status: "completed",
+      dateTimeText: "28 Oct, 15:04",
+    },
+    {
+      key: "verified",
+      label: "Verified on",
+      status: "completed",
+      dateTimeText: "09 Nov, 19:18",
+    },
+    {
+      key: "issued",
+      label: "Issued on",
+      status: "completed",
+      dateTimeText: "10 Nov, 07:39",
+    },
+    {
+      key: "departed",
+      label: "Departed on",
+      status: "pending",
+      dateTimeText: "Pending",
+    },
+  ],
+  documents: INITIAL_APPLICANT_DETAIL_DATA.documents.map((d) => ({
+    ...d,
+    lastUpdate: "October 20, 2026",
+    status: "Approved",
+  })),
+  contractInfo: {
+    beginningOfContract: "10/19/2026",
+    endingOfContract: "10/19/2028",
+    passportNumber: "EP8505260",
+    visaNumber: "289366453",
+    employerCity: "Al Finţās",
+    employerFullName: "ULQADER MOHAMMAD ABDULRHIMAN AHMED",
+    employerPhone: "99040778",
+    alternativePhone: "99040778",
+    houseNumber: "11856",
+  },
+  emergencyContact: {
+    name: "AMAN ABESHA",
+    relationship: "Parent / Guardian",
+    statusText: "Approved (October 20, 2026)",
+  },
+  paymentInfo: {
+    statusText: "Payment Verified on 20 Oct, 16:56",
+    channel: "Tele Birr Business",
+  },
+  flightTicket: {
+    headerActionLabel: "Already Booked",
+    pnr: "JPBMK9",
+    activeBadge: "ACTIVE",
+    bookedBadge: "BOOKED",
+    paidBadge: "Paid",
+    fullName: "KEDIJA AMAN ABESHA",
+    laborId: "EF13284276",
+    gender: "Female",
+    passportNo: "EP8505260",
+    birthDate: "9 Jan 1985",
+    destination: "Kuwait",
+    bookingReference: "0715282907000",
+    paymentReference: "DKC83QU8XI",
+    paidBy: "Ms KEDIJA AMAN ABESHA",
+    createdAt: "12 Nov 2026, 15:07",
+    paidAt: "12 Nov 2026, 16:44",
+    ticketedAt: "12 Nov 2026, 20:25",
+    expiresAt: "12 Nov 2026, 21:07",
+    lastUpdated: "12 Nov 2026, 20:25",
+    ticketLink: "Available",
+    itinerary: {
+      tripHeader: "20 Nov 2026 - 21 Nov 2026 Trip to Kuwait",
+      preparedFor: "Ms KEDIJA AMAN ABESHA",
+      departureDayLabel: "Friday 20 Nov",
+      tripTag: "TRIP TO ADD",
+      duration: "4h 20m",
+      cabin: "Economy",
+      status: "Confirmed",
+      stops: "0 stops",
+      originCode: "ADD",
+      originCity: "Addis Ababa",
+      departureDateTime: "Fri, Nov 20, 2026 21:55",
+      flightNumber: "ET620",
+      destinationCode: "KWI",
+      destinationCity: "Kuwait",
+      arrivalDateTime: "Sat, Nov 21, 2026 02:15",
+      agencyName: "KELALA TRAVEL AGENCY",
+      agentName: "KELALA TRAVEL AGENCY",
+      agencyEmail: "kelalatravelagency@gmail.com",
+      agencyPhone: "+251935518889",
+    },
+  },
+};
+
+export function cloneApplicantDetailPreset(
+  source: ApplicantDetailData
+): ApplicantDetailData {
   return {
-    ...INITIAL_APPLICANT_DETAIL_DATA,
-    processSteps: INITIAL_APPLICANT_DETAIL_DATA.processSteps.map((s) => ({ ...s })),
-    timelineSteps: INITIAL_APPLICANT_DETAIL_DATA.timelineSteps.map((s) => ({
-      ...s,
-    })),
-    documents: INITIAL_APPLICANT_DETAIL_DATA.documents.map((d) => ({ ...d })),
-    contractInfo: { ...INITIAL_APPLICANT_DETAIL_DATA.contractInfo },
-    emergencyContact: { ...INITIAL_APPLICANT_DETAIL_DATA.emergencyContact },
-    paymentInfo: { ...INITIAL_APPLICANT_DETAIL_DATA.paymentInfo },
+    ...source,
+    processSteps: source.processSteps.map((s) => ({ ...s })),
+    timelineSteps: source.timelineSteps.map((s) => ({ ...s })),
+    documents: source.documents.map((d) => ({ ...d })),
+    contractInfo: { ...source.contractInfo },
+    emergencyContact: { ...source.emergencyContact },
+    paymentInfo: { ...source.paymentInfo },
+    flightTicket: {
+      ...source.flightTicket,
+      itinerary: { ...source.flightTicket.itinerary },
+    },
   };
+}
+
+export function cloneInitialApplicantDetailData(): ApplicantDetailData {
+  return cloneApplicantDetailPreset(INITIAL_APPLICANT_DETAIL_DATA);
 }
 
 function isValidApplicantDetailData(val: unknown): val is ApplicantDetailData {
   if (!val || typeof val !== "object") return false;
   const obj = val as Record<string, unknown>;
+  const contractInfo = obj.contractInfo as Record<string, unknown> | undefined;
+  const flightTicket = obj.flightTicket as Record<string, unknown> | undefined;
   return (
     typeof obj.fullName === "string" &&
     typeof obj.headerReference === "string" &&
@@ -258,7 +518,16 @@ function isValidApplicantDetailData(val: unknown): val is ApplicantDetailData {
     Array.isArray(obj.processSteps) &&
     obj.processSteps.length === 3 &&
     Array.isArray(obj.documents) &&
-    Boolean(obj.contractInfo && obj.emergencyContact && obj.paymentInfo)
+    Boolean(
+      contractInfo &&
+        typeof contractInfo.beginningOfContract === "string" &&
+        typeof contractInfo.employerFullName === "string" &&
+        obj.emergencyContact &&
+        obj.paymentInfo &&
+        flightTicket &&
+        typeof flightTicket.pnr === "string" &&
+        flightTicket.itinerary
+    )
   );
 }
 

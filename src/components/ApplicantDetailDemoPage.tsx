@@ -1,17 +1,21 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  KUWAIT_VIDEO_SAMPLE_DATA,
+  cloneApplicantDetailPreset,
   cloneInitialApplicantDetailData,
   formatToLmis24HrTimestamp,
   loadApplicantDetailData,
   saveApplicantDetailData,
   type ApplicantDetailData,
   type IssuedMilestoneState,
+  type ProcessStepKey,
 } from "../data/applicantDetailData";
 import {
   ApplicantDetailEditModal,
   type DetailEditorSection,
 } from "./ApplicantDetailEditModal";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { FlightTicketsPanel } from "./FlightTicketsPanel";
 
 export type { IssuedMilestoneState };
 
@@ -88,7 +92,28 @@ function TimelineCardIcon() {
   );
 }
 
-function SaudiFlagCircle() {
+function CountryFlagCircle({ country }: { country: string }) {
+  const lower = country.trim().toLowerCase();
+  if (lower.includes("kuwait")) {
+    return (
+      <span
+        aria-hidden="true"
+        className="relative flex h-5 w-5 shrink-0 flex-col overflow-hidden rounded-full border border-gray-200"
+      >
+        <span className="h-1/3 w-full bg-[#007a3d]" />
+        <span className="h-1/3 w-full bg-white" />
+        <span className="h-1/3 w-full bg-[#ce1126]" />
+        <svg
+          viewBox="0 0 20 20"
+          className="absolute inset-0 h-full w-full"
+          aria-hidden="true"
+        >
+          <polygon points="0,0 7,6 7,14 0,20" fill="#111827" />
+        </svg>
+      </span>
+    );
+  }
+
   return (
     <span
       aria-hidden="true"
@@ -220,7 +245,7 @@ export function ApplicantDetailDemoPage({
 }: ApplicantDetailDemoPageProps) {
   const [data, setData] = useState<ApplicantDetailData>(() => {
     const loaded = loadApplicantDetailData();
-    const next: ApplicantDetailData = {
+    return {
       ...loaded,
       showPassport:
         initialShowPassport !== undefined
@@ -249,26 +274,63 @@ export function ApplicantDetailDemoPage({
         return { ...step, status: initialIssuedState, dateTimeText: nextText };
       }),
     };
-    return next;
   });
 
   const [activeTab, setActiveTab] = useState<DetailTab>("Documents");
   const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
+  const [stepLoading, setStepLoading] = useState(false);
   const [clickToEditMode, setClickToEditMode] = useState(false);
   const [editorState, setEditorState] = useState<{
     open: boolean;
     section: DetailEditorSection;
   }>({ open: false, section: "profile" });
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const stepTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     saveApplicantDetailData(data);
   }, [data]);
 
+  useEffect(() => {
+    return () => {
+      if (stepTimerRef.current !== null) {
+        window.clearTimeout(stepTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeProcessStep: ProcessStepKey =
+    data.processSteps.find((s) => s.isActive)?.key || "contract";
+
   const issuedStep =
     data.timelineSteps.find((s) => s.key === "issued") ||
     data.timelineSteps[4];
   const issuedState = issuedStep.status;
+
+  const handleSelectProcessStep = (key: ProcessStepKey) => {
+    if (clickToEditMode) {
+      openEditor("timeline");
+      return;
+    }
+    if (key === activeProcessStep) return;
+
+    setData((prev) => ({
+      ...prev,
+      processSteps: prev.processSteps.map((s) => ({
+        ...s,
+        isActive: s.key === key,
+      })),
+    }));
+
+    setStepLoading(true);
+    if (stepTimerRef.current !== null) {
+      window.clearTimeout(stepTimerRef.current);
+    }
+    stepTimerRef.current = window.setTimeout(() => {
+      setStepLoading(false);
+      stepTimerRef.current = null;
+    }, 220);
+  };
 
   const handleSetIssuedState = (nextState: IssuedMilestoneState) => {
     setData((prev) => ({
@@ -310,11 +372,21 @@ export function ApplicantDetailDemoPage({
     openEditor(section);
   };
 
+  const handleLoadKuwaitPreset = () => {
+    const preset = cloneApplicantDetailPreset(KUWAIT_VIDEO_SAMPLE_DATA);
+    setData(preset);
+    saveApplicantDetailData(preset);
+    setStepLoading(false);
+    onIssuedStateChange?.("completed");
+  };
+
   const handleRestoreDefaults = () => {
     const restored = cloneInitialApplicantDetailData();
     setData(restored);
     saveApplicantDetailData(restored);
     setConfirmResetOpen(false);
+    setActiveTab("Documents");
+    setStepLoading(false);
     onIssuedStateChange?.("completed");
   };
 
@@ -339,8 +411,8 @@ export function ApplicantDetailDemoPage({
               Mode B Controls:
             </span>{" "}
             <span className="text-[11px] text-amber-800">
-              Test timeline state, toggle identifiers, or edit any field on the
-              page.
+              Click stepper steps (Contract / Flight Ticket), switch timeline
+              state, or edit any field.
             </span>
           </div>
 
@@ -397,6 +469,14 @@ export function ApplicantDetailDemoPage({
 
             <button
               type="button"
+              onClick={handleLoadKuwaitPreset}
+              className="rounded border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0d5c52] hover:bg-teal-50"
+            >
+              Load Flight Case (Kuwait)
+            </button>
+
+            <button
+              type="button"
               onClick={() => setClickToEditMode((prev) => !prev)}
               className={`rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                 clickToEditMode
@@ -409,7 +489,11 @@ export function ApplicantDetailDemoPage({
 
             <button
               type="button"
-              onClick={() => openEditor("profile")}
+              onClick={() =>
+                openEditor(
+                  activeProcessStep === "flightTicket" ? "flight" : "profile"
+                )
+              }
               className="rounded border border-[#0d5c52] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0d5c52] hover:bg-teal-50"
             >
               Edit All Fields
@@ -641,7 +725,7 @@ export function ApplicantDetailDemoPage({
               </dt>
               <dd className="mt-1.5 ml-1.5 border-l border-[#0d5c52]/30 pl-2.5">
                 <div className="flex items-center gap-2 rounded bg-[#eff7f6] px-2.5 py-2 text-[12px] font-medium text-[#111827]">
-                  <SaudiFlagCircle />
+                  <CountryFlagCircle country={data.country} />
                   <span>{data.country}</span>
                 </div>
               </dd>
@@ -740,12 +824,6 @@ export function ApplicantDetailDemoPage({
             </div>
 
             <div
-              onClick={() => handleClickSectionInEditMode("timeline")}
-              title={
-                clickToEditMode
-                  ? "Click to edit top stepper & timeline statuses"
-                  : undefined
-              }
               className={`mt-3 rounded-lg border border-gray-100 bg-white px-6 pt-4 shadow-[0_1px_4px_rgba(0,0,0,0.03)] sm:px-10 ${editableRegionClass}`}
             >
               <div className="flex flex-col items-stretch justify-between gap-4 sm:flex-row sm:items-center sm:gap-2">
@@ -758,11 +836,13 @@ export function ApplicantDetailDemoPage({
                         : "bg-gray-100 text-gray-600";
                   return (
                     <Fragment key={step.key}>
-                      <div
-                        className={`flex flex-col items-center ${
+                      <button
+                        type="button"
+                        onClick={() => handleSelectProcessStep(step.key)}
+                        className={`flex cursor-pointer flex-col items-center transition-colors ${
                           step.isActive
                             ? "border-b-2 border-[#0d5c52] px-5 pb-3.5"
-                            : "pb-4"
+                            : "border-b-2 border-transparent px-4 pb-3.5 hover:border-gray-200"
                         }`}
                       >
                         <div className="flex items-center gap-2">
@@ -780,7 +860,7 @@ export function ApplicantDetailDemoPage({
                         >
                           {step.badgeText}
                         </span>
-                      </div>
+                      </button>
 
                       {idx < data.processSteps.length - 1 && (
                         <div
@@ -799,219 +879,348 @@ export function ApplicantDetailDemoPage({
           <div className="flex flex-col items-start gap-4 md:flex-row">
             {/* Central Details Card */}
             <section
-              onClick={() => handleClickSectionInEditMode("documents")}
+              onClick={() =>
+                handleClickSectionInEditMode(
+                  activeProcessStep === "flightTicket" ? "flight" : "documents"
+                )
+              }
               title={
                 clickToEditMode
-                  ? "Click to edit documents & case tab fields"
+                  ? activeProcessStep === "flightTicket"
+                    ? "Click to edit flight ticket & itinerary fields"
+                    : "Click to edit contract info, documents & case tab fields"
                   : undefined
               }
               className={`min-w-0 flex-1 rounded-lg border border-gray-100 bg-white px-5 pt-4 pb-6 shadow-[0_1px_4px_rgba(0,0,0,0.03)] sm:px-7 ${editableRegionClass}`}
             >
-              {/* Top-right Submitted indicator */}
-              <div className="flex justify-end">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#374151]">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1f6f43] text-[8px] font-bold text-white"
-                  >
-                    ✓
-                  </span>
-                  <span>{data.overallSubmissionLabel}</span>
+              {stepLoading ? (
+                <div className="flex min-h-[260px] items-center justify-center gap-2">
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-gray-400" />
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-gray-400 [animation-delay:150ms]" />
+                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-gray-400 [animation-delay:300ms]" />
                 </div>
-              </div>
-
-              {/* 4 Pill Tabs inside bordered container */}
-              <div className="mt-4 rounded-lg border border-gray-200/80 bg-white p-1">
-                <nav
-                  aria-label="Applicant Detail Tabs"
-                  className="grid grid-cols-2 gap-1 sm:grid-cols-4"
-                >
-                  {(
-                    [
-                      "Contract Information",
-                      "Emergency Contact",
-                      "Documents",
-                      "Payment",
-                    ] as DetailTab[]
-                  ).map((tab) => {
-                    const isActive = activeTab === tab;
-                    return (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={(e) => {
-                          if (clickToEditMode) {
-                            e.stopPropagation();
-                          }
-                          setActiveTab(tab);
-                        }}
-                        className={`rounded-md px-3 py-2 text-center text-[12.5px] font-medium transition-colors ${
-                          isActive
-                            ? "bg-[#f1f5f9] text-[#111827]"
-                            : "bg-transparent text-[#374151] hover:bg-gray-50"
-                        }`}
+              ) : activeProcessStep === "flightTicket" ? (
+                <FlightTicketsPanel flightTicket={data.flightTicket} />
+              ) : activeProcessStep === "employmentContract" ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-[18px] font-bold text-[#1e293b]">
+                        Employment Contract
+                      </h3>
+                      <p className="mt-0.5 text-[12px] text-[#6b7280]">
+                        Initial employment agreement verification
+                      </p>
+                    </div>
+                    <span className="rounded bg-[#dbf4e4] px-3 py-1 text-[11px] font-semibold text-[#1f6f43]">
+                      {data.processSteps[0]?.badgeText || "Completed"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-[#f9fbfb] p-4 text-xs sm:grid-cols-2">
+                    <div>
+                      <span className="block text-[11px] text-[#6b7280]">
+                        Applicant
+                      </span>
+                      <span className="mt-0.5 block font-semibold text-[#1e293b]">
+                        {data.fullName} ({data.headerReference})
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-[#6b7280]">
+                        Employer Full Name
+                      </span>
+                      <span className="mt-0.5 block font-semibold text-[#1e293b]">
+                        {data.contractInfo.employerFullName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-[#6b7280]">
+                        Destination Country
+                      </span>
+                      <span className="mt-0.5 block font-semibold text-[#1e293b]">
+                        {data.country}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] text-[#6b7280]">
+                        Contract Period
+                      </span>
+                      <span className="mt-0.5 block font-semibold text-[#1e293b]">
+                        {data.contractInfo.beginningOfContract} –{" "}
+                        {data.contractInfo.endingOfContract}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* Top-right Submitted indicator */}
+                  <div className="flex justify-end">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#374151]">
+                      <span
+                        aria-hidden="true"
+                        className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#1f6f43] text-[8px] font-bold text-white"
                       >
-                        {tab}
-                      </button>
-                    );
-                  })}
-                </nav>
-              </div>
-
-              {/* Tab Content */}
-              {activeTab === "Documents" && (
-                <div className="mt-6">
-                  <div className="mb-3 grid grid-cols-[1fr_132px] items-center px-4 text-[11.5px] font-medium text-[#6b7280]">
-                    <span>Document Type</span>
-                    <span>Status</span>
+                        ✓
+                      </span>
+                      <span>{data.overallSubmissionLabel}</span>
+                    </div>
                   </div>
 
-                  <div className="space-y-2.5">
-                    {data.documents.map((docItem) => {
-                      const isExpanded = expandedDocId === docItem.id;
-                      const isApproved = docItem.status === "Approved";
-                      return (
-                        <div
-                          key={docItem.id}
-                          className="rounded-md border border-gray-200/90 bg-white"
-                        >
+                  {/* 4 Pill Tabs inside bordered container */}
+                  <div className="mt-4 rounded-lg border border-gray-200/80 bg-white p-1">
+                    <nav
+                      aria-label="Applicant Detail Tabs"
+                      className="grid grid-cols-2 gap-1 sm:grid-cols-4"
+                    >
+                      {(
+                        [
+                          "Contract Information",
+                          "Emergency Contact",
+                          "Documents",
+                          "Payment",
+                        ] as DetailTab[]
+                      ).map((tab) => {
+                        const isActive = activeTab === tab;
+                        return (
                           <button
+                            key={tab}
                             type="button"
-                            onClick={() => {
-                              if (clickToEditMode) return;
-                              setExpandedDocId(isExpanded ? null : docItem.id);
+                            onClick={(e) => {
+                              if (clickToEditMode) {
+                                e.stopPropagation();
+                              }
+                              setActiveTab(tab);
                             }}
-                            aria-expanded={isExpanded}
-                            className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50/60"
+                            className={`rounded-md px-3 py-2 text-center text-[12.5px] font-medium transition-colors ${
+                              isActive
+                                ? "bg-[#f1f5f9] text-[#111827]"
+                                : "bg-transparent text-[#374151] hover:bg-gray-50"
+                            }`}
                           >
-                            <div className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3">
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                className={`row-span-2 h-3.5 w-3.5 shrink-0 text-[#4b5563] transition-transform ${
-                                  isExpanded ? "rotate-180" : ""
-                                }`}
-                                aria-hidden="true"
-                              >
-                                <path d="M6 9l6 6 6-6" />
-                              </svg>
-
-                              <svg
-                                viewBox="0 0 24 24"
-                                fill="currentColor"
-                                className="row-span-2 h-3.5 w-3.5 shrink-0 text-[#0d5c52]"
-                                aria-hidden="true"
-                              >
-                                <path d="M3 6a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" />
-                              </svg>
-
-                              <p className="truncate text-[13px] font-medium text-[#1e293b]">
-                                {docItem.name}
-                              </p>
-                              <p className="col-start-3 mt-0.5 text-[11px] text-[#6b7280]">
-                                Last Update:{" "}
-                                <span className="ml-0.5 inline-block rounded bg-[#eef6f6] px-1.5 py-0.5 text-[10.5px] font-medium text-[#374151]">
-                                  {docItem.lastUpdate}
-                                </span>
-                              </p>
-                            </div>
-
-                            <div className="flex w-[124px] items-center gap-4">
-                              <span className="flex h-5 w-5 items-center justify-center rounded bg-[#eef6f6] text-[11px] font-semibold text-[#1e293b]">
-                                {docItem.count}
-                              </span>
-                              <span
-                                className={`rounded px-2.5 py-0.5 text-[11px] font-medium ${
-                                  isApproved
-                                    ? "bg-[#d8f3e2] text-[#166534]"
-                                    : "bg-[#fef7d1] text-[#8b6f1a]"
-                                }`}
-                              >
-                                {docItem.status}
-                              </span>
-                            </div>
+                            {tab}
                           </button>
+                        );
+                      })}
+                    </nav>
+                  </div>
 
-                          {isExpanded && (
-                            <div className="border-t border-gray-100 bg-gray-50/60 px-11 py-2.5 text-[11.5px] text-gray-600">
-                              {docItem.detail}
+                  {/* Tab Content */}
+                  {activeTab === "Documents" && (
+                    <div className="mt-6">
+                      <div className="mb-3 grid grid-cols-[1fr_132px] items-center px-4 text-[11.5px] font-medium text-[#6b7280]">
+                        <span>Document Type</span>
+                        <span>Status</span>
+                      </div>
+
+                      <div className="space-y-2.5">
+                        {data.documents.map((docItem) => {
+                          const isExpanded = expandedDocId === docItem.id;
+                          const isApproved = docItem.status === "Approved";
+                          return (
+                            <div
+                              key={docItem.id}
+                              className="rounded-md border border-gray-200/90 bg-white"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (clickToEditMode) return;
+                                  setExpandedDocId(
+                                    isExpanded ? null : docItem.id
+                                  );
+                                }}
+                                aria-expanded={isExpanded}
+                                className="grid w-full grid-cols-[1fr_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-gray-50/60"
+                              >
+                                <div className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3">
+                                  <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    className={`row-span-2 h-3.5 w-3.5 shrink-0 text-[#4b5563] transition-transform ${
+                                      isExpanded ? "rotate-180" : ""
+                                    }`}
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M6 9l6 6 6-6" />
+                                  </svg>
+
+                                  <svg
+                                    viewBox="0 0 24 24"
+                                    fill="currentColor"
+                                    className="row-span-2 h-3.5 w-3.5 shrink-0 text-[#0d5c52]"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M3 6a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" />
+                                  </svg>
+
+                                  <p className="truncate text-[13px] font-medium text-[#1e293b]">
+                                    {docItem.name}
+                                  </p>
+                                  <p className="col-start-3 mt-0.5 text-[11px] text-[#6b7280]">
+                                    Last Update:{" "}
+                                    <span className="ml-0.5 inline-block rounded bg-[#eef6f6] px-1.5 py-0.5 text-[10.5px] font-medium text-[#374151]">
+                                      {docItem.lastUpdate}
+                                    </span>
+                                  </p>
+                                </div>
+
+                                <div className="flex w-[124px] items-center gap-4">
+                                  <span className="flex h-5 w-5 items-center justify-center rounded bg-[#eef6f6] text-[11px] font-semibold text-[#1e293b]">
+                                    {docItem.count}
+                                  </span>
+                                  <span
+                                    className={`rounded px-2.5 py-0.5 text-[11px] font-medium ${
+                                      isApproved
+                                        ? "bg-[#d8f3e2] text-[#166534]"
+                                        : "bg-[#fef7d1] text-[#8b6f1a]"
+                                    }`}
+                                  >
+                                    {docItem.status}
+                                  </span>
+                                </div>
+                              </button>
+
+                              {isExpanded && (
+                                <div className="border-t border-gray-100 bg-gray-50/60 px-11 py-2.5 text-[11.5px] text-gray-600">
+                                  {docItem.detail}
+                                </div>
+                              )}
                             </div>
-                          )}
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTab === "Contract Information" && (
+                    <div className="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 text-xs sm:grid-cols-2">
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Beginning of Contract
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.beginningOfContract}
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+                      </div>
 
-              {activeTab === "Contract Information" && (
-                <div className="mt-6 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-                  <div className="rounded-md border border-gray-200/80 bg-[#f9fbfb] p-3">
-                    <span className="block text-[11px] text-[#6b7280]">
-                      Contract Reference
-                    </span>
-                    <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      {data.contractInfo.contractReference}
-                    </span>
-                  </div>
-                  <div className="rounded-md border border-gray-200/80 bg-[#f9fbfb] p-3">
-                    <span className="block text-[11px] text-[#6b7280]">
-                      Destination Country
-                    </span>
-                    <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      {data.contractInfo.destinationCountry}
-                    </span>
-                  </div>
-                  <div className="rounded-md border border-gray-200/80 bg-[#f9fbfb] p-3">
-                    <span className="block text-[11px] text-[#6b7280]">
-                      Contract Duration
-                    </span>
-                    <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      {data.contractInfo.contractDuration}
-                    </span>
-                  </div>
-                  <div className="rounded-md border border-gray-200/80 bg-[#f9fbfb] p-3">
-                    <span className="block text-[11px] text-[#6b7280]">
-                      Visa Category
-                    </span>
-                    <span className="mt-0.5 block font-semibold text-[#1e293b]">
-                      {data.contractInfo.visaCategory}
-                    </span>
-                  </div>
-                </div>
-              )}
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Ending of Contract
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.endingOfContract}
+                        </div>
+                      </div>
 
-              {activeTab === "Emergency Contact" && (
-                <div className="mt-6 space-y-2 rounded-md border border-gray-200/80 bg-[#f9fbfb] p-4 text-xs">
-                  <p className="font-semibold text-[#1e293b]">
-                    Emergency Contact Person
-                  </p>
-                  <p className="text-[#4b5563]">
-                    Name: {data.emergencyContact.name}
-                  </p>
-                  <p className="text-[#4b5563]">
-                    Relationship: {data.emergencyContact.relationship}
-                  </p>
-                  <p className="text-[#4b5563]">
-                    Status: {data.emergencyContact.statusText}
-                  </p>
-                </div>
-              )}
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Passport Number
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.passportNumber}
+                        </div>
+                      </div>
 
-              {activeTab === "Payment" && (
-                <div className="mt-6 space-y-2 rounded-md border border-gray-200/80 bg-[#f9fbfb] p-4 text-xs">
-                  <p className="font-semibold text-[#1e293b]">
-                    Commission &amp; Fee Payment
-                  </p>
-                  <p className="text-[#4b5563]">
-                    Status: {data.paymentInfo.statusText}
-                  </p>
-                  <p className="text-[#4b5563]">
-                    Channel: {data.paymentInfo.channel}
-                  </p>
-                </div>
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Visa Number
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.visaNumber}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Employer city
+                        </span>
+                        <div className="mt-1.5 flex items-center justify-between rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          <span>{data.contractInfo.employerCity}</span>
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            className="h-3.5 w-3.5 text-gray-400"
+                            aria-hidden="true"
+                          >
+                            <path d="M6 9l6 6 6-6" />
+                          </svg>
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Employer Full Name
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.employerFullName}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Employer Phone number
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.employerPhone}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          Alternative Phone Number
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.alternativePhone}
+                        </div>
+                      </div>
+
+                      <div>
+                        <span className="block text-[11.5px] font-medium text-[#374151]">
+                          House Number
+                        </span>
+                        <div className="mt-1.5 rounded-md border border-gray-200/90 bg-white px-3 py-2 text-[12.5px] text-[#374151]">
+                          {data.contractInfo.houseNumber}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTab === "Emergency Contact" && (
+                    <div className="mt-6 space-y-2 rounded-md border border-gray-200/80 bg-[#f9fbfb] p-4 text-xs">
+                      <p className="font-semibold text-[#1e293b]">
+                        Emergency Contact Person
+                      </p>
+                      <p className="text-[#4b5563]">
+                        Name: {data.emergencyContact.name}
+                      </p>
+                      <p className="text-[#4b5563]">
+                        Relationship: {data.emergencyContact.relationship}
+                      </p>
+                      <p className="text-[#4b5563]">
+                        Status: {data.emergencyContact.statusText}
+                      </p>
+                    </div>
+                  )}
+
+                  {activeTab === "Payment" && (
+                    <div className="mt-6 space-y-2 rounded-md border border-gray-200/80 bg-[#f9fbfb] p-4 text-xs">
+                      <p className="font-semibold text-[#1e293b]">
+                        Commission &amp; Fee Payment
+                      </p>
+                      <p className="text-[#4b5563]">
+                        Status: {data.paymentInfo.statusText}
+                      </p>
+                      <p className="text-[#4b5563]">
+                        Channel: {data.paymentInfo.channel}
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
             </section>
 
@@ -1138,7 +1347,7 @@ export function ApplicantDetailDemoPage({
       <ConfirmDialog
         open={confirmResetOpen}
         title="Restore Original Applicant Detail Data"
-        message="Are you sure you want to restore all fields, header IDs, documents, and timeline statuses back to the original screenshot defaults?"
+        message="Are you sure you want to restore all fields, header IDs, documents, flight ticket details, and timeline statuses back to the original defaults?"
         confirmLabel="Restore"
         confirmVariant="primary"
         onConfirm={handleRestoreDefaults}
